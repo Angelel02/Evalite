@@ -1,4 +1,4 @@
-# evalite & ReliabilityBench-50
+# Evalite & ReliabilityBench-50
 
 A lightweight, reproducible Python evaluation and regression harness for LLM/agent tasks—paired with **ReliabilityBench-50**, an original 50-task benchmark targeting the failure modes that break AI systems in production.
 
