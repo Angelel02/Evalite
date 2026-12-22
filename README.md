@@ -1,5 +1,8 @@
 # Evalite & ReliabilityBench-50
 
+[![Tests](https://github.com/Angelel02/evalite/actions/workflows/eval.yml/badge.svg)](https://github.com/Angelel02/evalite/actions/workflows/eval.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A lightweight, reproducible Python evaluation and regression harness for LLM/agent tasks—paired with **ReliabilityBench-50**, an original 50-task benchmark targeting the failure modes that break AI systems in production.
 
 Most AI demos only show one cherry-picked chat. `evalite` helps you **measure reliability across repeated trials**, **separate formatting/tool/timeout bugs from wrong answers**, **catch regressions before shipping**, and **publish crisp, honest model comparisons**.
