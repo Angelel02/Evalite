@@ -1,0 +1,32 @@
+name: Evalite CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test-and-smoke-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install evalite
+        run: pip install -e ".[dev]"
+
+      - name: Run unit tests and ReliabilityBench-50 validation
+        run: pytest
+
+      - name: Offline mock eval smoke test and diff
+        run: |
+          mkdir -p results
+          evalite run --tasks tasks/sample_tasks.yaml --prompt prompts/v1_basic.txt \
+            --adapter mock --model mock:baseline --trials 3 --out results/v1.json
+          evalite run --tasks tasks/sample_tasks.yaml --prompt prompts/v2_structured.txt \
+            --adapter mock --model mock:improved --trials 3 --out results/v2.json
+          evalite diff results/v1.json results/v2.json --markdown results/diff.md
+          evalite export-csv results/v1.json results/v2.json --out results/summary.csv

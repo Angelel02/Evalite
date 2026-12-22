@@ -1,0 +1,56 @@
+# Example/editable USD prices per 1M tokens.
+# Verify current provider pricing before reporting real benchmark costs.
+# Format:
+#   <model-name>:
+#     input_per_1m: <float>
+#     output_per_1m: <float>
+
+mock:baseline:
+  input_per_1m: 3.00
+  output_per_1m: 15.00
+
+mock:improved:
+  input_per_1m: 1.50
+  output_per_1m: 6.00
+
+mock:always_pass:
+  input_per_1m: 1.00
+  output_per_1m: 4.00
+
+mock:always_fail:
+  input_per_1m: 1.00
+  output_per_1m: 4.00
+
+mock:flaky:
+  input_per_1m: 1.00
+  output_per_1m: 4.00
+
+mock:broken_json:
+  input_per_1m: 1.00
+  output_per_1m: 4.00
+
+mock:slow:
+  input_per_1m: 1.00
+  output_per_1m: 4.00
+
+# Editable examples for real providers (update to match current rates):
+gpt-4o-mini:
+  input_per_1m: 0.15
+  output_per_1m: 0.60
+
+gpt-4o:
+  input_per_1m: 2.50
+  output_per_1m: 10.00
+
+claude-sonnet-4-5:
+  input_per_1m: 3.00
+  output_per_1m: 15.00
+
+claude-haiku-4-5:
+  input_per_1m: 0.80
+  output_per_1m: 4.00
+
+# Local Ollama models have $0 API token cost
+ollama-local:
+  input_per_1m: 0.0
+  output_per_1m: 0.0
