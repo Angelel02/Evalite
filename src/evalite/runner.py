@@ -40,9 +40,12 @@ def _run_single_trial(
     temperature: float,
     pricing: dict[str, dict[str, float]],
     max_retries: int,
+    request_delay: float = 0.0,
 ) -> TrialResult:
     response = None
     for attempt in range(max_retries + 1):
+        if request_delay > 0:
+            time.sleep(request_delay)
         response = adapter.generate(
             system_prompt,
             task.prompt,
@@ -54,7 +57,11 @@ def _run_single_trial(
         # Only retry transient API errors (never retry wrong outputs or timeouts).
         if response.error is None or response.timed_out or attempt == max_retries:
             break
-        time.sleep(0.25 * (2**attempt))
+        err_lower = response.error.lower()
+        if "429" in err_lower or "rate limit" in err_lower or "too many requests" in err_lower:
+            time.sleep(min(60.0, 15.0 * (attempt + 1)))
+        else:
+            time.sleep(0.25 * (2**attempt))
 
     assert response is not None
     cost = estimate_cost_usd(adapter.model, response.input_tokens, response.output_tokens, pricing)
@@ -114,6 +121,7 @@ def run_eval(
     temperature: float = 0.0,
     concurrency: int = 4,
     max_retries: int = 1,
+    request_delay: float = 0.0,
     tasks_path: str = "",
     prompt_path: str = "",
     pricing: dict[str, dict[str, float]] | None = None,
@@ -124,6 +132,8 @@ def run_eval(
         raise ValueError("trials must be >= 1")
     if concurrency < 1:
         raise ValueError("concurrency must be >= 1")
+    if request_delay < 0:
+        raise ValueError("request_delay must be >= 0")
 
     price_table = pricing or {}
     work = [(task, trial) for task in tasks for trial in range(trials)]
@@ -133,7 +143,14 @@ def run_eval(
         for task, trial in work:
             results.append(
                 _run_single_trial(
-                    adapter, system_prompt, task, trial, temperature, price_table, max_retries
+                    adapter,
+                    system_prompt,
+                    task,
+                    trial,
+                    temperature,
+                    price_table,
+                    max_retries,
+                    request_delay=request_delay,
                 )
             )
     else:
@@ -148,6 +165,7 @@ def run_eval(
                     temperature,
                     price_table,
                     max_retries,
+                    request_delay,
                 )
                 for task, trial in work
             ]

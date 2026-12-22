@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 from typing import Sequence
 
@@ -12,12 +13,38 @@ from evalite.runner import load_artifact, regrade_run, run_eval, save_artifact
 from evalite.tasks import load_pricing, load_tasks
 
 
+def _load_dotenv(path: Path = Path(".env")) -> None:
+    """Populate unset environment variables from a local .env file if present."""
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key.startswith("export "):
+            key = key[7:].strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        if key:
+            os.environ.setdefault(key, value)
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
+    _load_dotenv()
     tasks = load_tasks(args.tasks)
     prompt_path = Path(args.prompt)
     system_prompt = prompt_path.read_text(encoding="utf-8")
     pricing = load_pricing(args.pricing)
-    adapter = build_adapter(args.adapter, args.model, base_url=args.base_url, seed=args.seed)
+    adapter = build_adapter(
+        args.adapter,
+        args.model,
+        base_url=args.base_url,
+        api_key_env=args.api_key_env,
+        seed=args.seed,
+    )
 
     artifact = run_eval(
         tasks=tasks,
@@ -27,6 +54,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         temperature=args.temperature,
         concurrency=args.concurrency,
         max_retries=args.max_retries,
+        request_delay=args.request_delay,
         tasks_path=str(args.tasks),
         prompt_path=str(prompt_path),
         pricing=pricing,
@@ -104,7 +132,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature.")
     p_run.add_argument("--concurrency", type=int, default=4, help="Worker threads (default: 4).")
     p_run.add_argument("--max-retries", type=int, default=1, help="Retries for transient API errors.")
+    p_run.add_argument(
+        "--request-delay",
+        type=float,
+        default=0.0,
+        help="Optional sleep in seconds before each API call (helpful for strict RPM limits).",
+    )
     p_run.add_argument("--base-url", default=None, help="Base URL for openai_compat adapter.")
+    p_run.add_argument(
+        "--api-key-env",
+        default=None,
+        help="Environment variable holding the API key (default: OPENAI_API_KEY or ANTHROPIC_API_KEY).",
+    )
     p_run.add_argument("--pricing", default="pricing.yaml", help="Path to pricing YAML file.")
     p_run.add_argument("--seed", type=int, default=42, help="Seed for mock adapter and bootstrap CI.")
     p_run.add_argument("--out", required=True, help="Output JSON artifact path.")

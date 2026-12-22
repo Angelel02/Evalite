@@ -359,15 +359,23 @@ def build_adapter(
     model: str,
     *,
     base_url: str | None = None,
+    api_key_env: str | None = None,
     seed: int = 42,
 ) -> ModelAdapter:
     """Factory that instantiates the requested adapter by name."""
     if adapter_name == "mock":
         return MockAdapter(model=model, seed=seed)
     if adapter_name == "openai_compat":
-        return OpenAICompatAdapter(model=model, base_url=base_url)
+        return OpenAICompatAdapter(
+            model=model,
+            base_url=base_url,
+            api_key_env=api_key_env or "OPENAI_API_KEY",
+        )
     if adapter_name == "anthropic":
-        return AnthropicAdapter(model=model)
+        return AnthropicAdapter(
+            model=model,
+            api_key_env=api_key_env or "ANTHROPIC_API_KEY",
+        )
     raise ValueError(
         f"Unknown adapter '{adapter_name}'. Choose from: mock, openai_compat, anthropic."
     )

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from evalite.adapters import MockAdapter
+from evalite.adapters import MockAdapter, OpenAICompatAdapter, build_adapter
 from evalite.cli import main as cli_main
 from evalite.diff import compute_diff, export_summary_csv, format_diff_markdown
 from evalite.graders import grade_output
@@ -295,4 +295,59 @@ def test_reliability_bench_50_validates_all_tasks() -> None:
         tasks=tasks, system_prompt="p", adapter=MockAdapter("mock:always_fail"), trials=1, concurrency=4
     )
     assert art_fail.summary.pass_at_1 == 0.0
+
+
+def test_build_adapter_custom_api_key_env_and_dotenv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from evalite.cli import _load_dotenv
+
+    env_file = tmp_path / ".env"
+    env_file.write_text('GEMINI_API_KEY="gem-test-key"\nDEEPSEEK_API_KEY=ds-test-key\n', encoding="utf-8")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+    _load_dotenv(env_file)
+    adapter = build_adapter(
+        "openai_compat",
+        "gemini-2.5-flash",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+        api_key_env="GEMINI_API_KEY",
+    )
+    assert isinstance(adapter, OpenAICompatAdapter)
+    assert adapter.api_key == "gem-test-key"
+    assert adapter.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+
+
+def test_run_eval_retries_429_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    from evalite.models import AdapterResponse
+
+    sleeps: list[float] = []
+    monkeypatch.setattr("evalite.runner.time.sleep", lambda s: sleeps.append(s))
+
+    class Flaky429Adapter:
+        name = "mock429"
+        model = "m"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def generate(self, system_prompt, user_prompt, *, task, trial, temperature, timeout_s):
+            self.calls += 1
+            if self.calls == 1:
+                return AdapterResponse(text="", error="Client error '429 Too Many Requests'")
+            return AdapterResponse(text="ok", input_tokens=5, output_tokens=2, latency_s=0.1)
+
+    task = Task(id="t1", category="c", prompt="p", grader=GraderSpec(type="exact_match", params={"expected": "ok"}))
+    art = run_eval(
+        tasks=[task],
+        system_prompt="s",
+        adapter=Flaky429Adapter(),
+        trials=1,
+        concurrency=1,
+        max_retries=2,
+        request_delay=0.5,
+    )
+    assert art.summary.pass_at_1 == 1.0
+    assert sleeps == [0.5, 15.0, 0.5]
 
